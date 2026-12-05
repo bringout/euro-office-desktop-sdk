@@ -367,6 +367,16 @@ void QCefView::keyPressEvent(QKeyEvent *event) {
 			return;
 		}
 
+		// The same for the other direction: Ctrl+C / Ctrl+X would only reach
+		// CEF's own clipboard, so the selected text goes to the system clipboard
+		// through the clipboard_write bridge (see CCefView::CopySelection).
+		if (m_pCefView->GetType() != cvwtEditor &&
+			(event->matches(QKeySequence::Copy) || event->matches(QKeySequence::Cut))) {
+			m_pCefView->CopySelection(event->matches(QKeySequence::Cut));
+			event->accept();
+			return;
+		}
+
 		int windows_key_code = QtKeyToWindowsKeyCode(key);
 
 		wchar_t unmodified_char = KeyEventCharacter(event);

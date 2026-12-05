@@ -210,6 +210,7 @@ public:
 	void SendMouseWheelEvent(int x, int y, int deltaX, int deltaY, int modifiers);
 	void SendKeyEvent(int type, int key, int modifiers, const std::wstring& character);
 	void InsertText(const std::wstring& text);
+	void CopySelection(bool cut);
 
 protected:
 	int m_nId;

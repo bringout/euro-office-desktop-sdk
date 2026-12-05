@@ -9220,6 +9220,39 @@ void CCefView::InsertText(const std::wstring& text)
 	frame->ExecuteJavaScript("document.execCommand(\"insertText\", false, " + literal + ");", frame->GetURL(), 0);
 }
 
+void CCefView::CopySelection(bool cut)
+{
+	if (!m_pInternal || !m_pInternal->m_handler) return;
+	CefRefPtr<CefBrowser> browser = m_pInternal->m_handler->GetBrowser();
+	if (!browser) return;
+	CefRefPtr<CefFrame> frame = browser->GetFocusedFrame();
+	if (!frame) return;
+
+	// Copy and cut for pages other than the editors (the cloud login window,
+	// the portal): CEF's own clipboard does not reach the system clipboard in
+	// Wayland OSR mode, so the focused frame hands the selected text to
+	// AscDesktopEditor.nativeClipboardWrite, which ends in the platform
+	// widget's SetClipboardData (the "clipboard_write" process message, as for
+	// the editors' copy). The selection of a text field is read from the field
+	// itself; password fields are never copied, like in any browser. Cut then
+	// deletes the selection of an editable field with execCommand("delete"),
+	// so the page sees a normal input event and undo works.
+	static const char* script =
+		"(function(cut){"
+		"var e=document.activeElement,t=\"\",f=e&&(e.tagName===\"INPUT\"||e.tagName===\"TEXTAREA\");"
+		"if(f){if(e.type===\"password\")return;"
+		"t=typeof e.selectionStart===\"number\"?e.value.substring(e.selectionStart,e.selectionEnd):String(window.getSelection());}"
+		"else{t=String(window.getSelection());}"
+		"var n=window.AscDesktopEditor;"
+		"if(!t||!n||!n.nativeClipboardWrite)return;"
+		"n.nativeClipboardWrite(JSON.stringify({\"text/plain\":t}));"
+		"if(cut&&((f&&!e.readOnly&&!e.disabled)||(e&&e.isContentEditable)))"
+		"document.execCommand(\"delete\");"
+		"})(";
+
+	frame->ExecuteJavaScript(std::string(script) + (cut ? "true" : "false") + ");", frame->GetURL(), 0);
+}
+
 #if defined(_LINUX) && !defined(_MAC)
 void* CefGetXDisplay(void)
 {
